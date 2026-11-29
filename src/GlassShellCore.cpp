@@ -1095,8 +1095,7 @@ DWORD WINAPI WorkerMain(LPVOID param) {
     // Drop our pin. If explorer has already released the service object this unloads the
     // DLL; otherwise the ~120 KB image stays mapped but completely dormant (no thread,
     // no window, no hook) until explorer lets go of it.
-    FreeLibraryAndExitThread(pin, 0);
-    return 0;
+    FreeLibraryAndExitThread(pin, 0);   // never returns (DECLSPEC_NORETURN)
 }
 
 void StartWorker() {

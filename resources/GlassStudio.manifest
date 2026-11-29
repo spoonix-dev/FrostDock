@@ -6,7 +6,8 @@
 
   Referenced automatically by CMakeLists.txt when this file exists.
   GlassStudio runs as the invoking user. The only elevated work (one registry value) is done by
-  a short-lived "GlassStudio.exe --machine-on / --machine-off" child that Windows UAC prompts for.
+  a short-lived child process of GlassStudio.exe (machine-on / machine-off modes) that Windows
+  UAC prompts for.
 -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="spoonixdev.FrostDock.GlassStudio" version="1.0.0.0" processorArchitecture="*"/>
