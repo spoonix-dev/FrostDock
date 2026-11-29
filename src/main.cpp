@@ -15,6 +15,7 @@
 #include "IosRenderer.hpp"
 #include "SharedConfig.hpp"
 
+#include <dwmapi.h>
 #include <shellapi.h>
 #include <windowsx.h>
 
@@ -26,9 +27,13 @@
 #include <utility>
 #include <vector>
 
+#include <wchar.h>
+
+#pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "dcomp.lib")
 

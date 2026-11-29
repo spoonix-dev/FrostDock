@@ -143,11 +143,12 @@ flowchart LR
 git clone https://github.com/spoonix-dev/FrostDock.git
 cd FrostDock
 
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64        # or -A ARM64
-cmake --build build --config Release --parallel
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release      # from a VS "x64 Native Tools" prompt
+cmake --build build
+# or with Visual Studio:  cmake -S . -B build -G "Visual Studio 17 2022" -A x64  (-A ARM64 for ARM)
 ```
 
-Outputs land in `build\bin\Release\`:
+Outputs land in `build\bin\` (`build\bin\Release\` with the Visual Studio generator):
 
 * `GlassShellCore.dll`
 * `GlassStudio.exe`
@@ -178,6 +179,7 @@ FrostDock/
 │   └── IosRenderer.hpp              Direct2D / DirectWrite / DirectComposition UI
 ├── src/
 │   ├── GlassShellCore.cpp           in-process COM shell extension (Target A)
+│   ├── GlassShellCore.def           COM export list (DllGetClassObject, DllCanUnloadNow, ...)
 │   ├── SpringPhysics.cpp
 │   ├── IosRenderer.cpp
 │   └── main.cpp                     frameless window host + system operations (Target B)

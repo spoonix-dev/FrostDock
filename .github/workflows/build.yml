@@ -57,10 +57,10 @@ jobs:
         shell: pwsh
         run: |
           $tests = if ('${{ matrix.arch }}' -eq 'x64') { 'ON' } else { 'OFF' }
-          cmake -S . -B build -G "Visual Studio 17 2022" -A ${{ matrix.cmake_arch }} -DFROSTDOCK_BUILD_TESTS=$tests
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFROSTDOCK_BUILD_TESTS=$tests
 
       - name: Build (Release, static /MT runtime)
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release
 
       - name: Test spring physics
         if: matrix.arch == 'x64'
@@ -70,12 +70,12 @@ jobs:
         shell: pwsh
         run: |
           foreach ($f in 'GlassShellCore.dll', 'GlassStudio.exe') {
-            $path = "build/bin/Release/$f"
+            $path = "build/bin/$f"
             if (-not (Test-Path $path)) { throw "Missing build output: $path" }
             $deps = & dumpbin /dependents $path | Out-String
             Write-Host "---- $f ----"
             Write-Host $deps
-            if ($deps -match '(?i)VCRUNTIME|MSVCP|MSVCR|ucrtbase|api-ms-win-crt') {
+            if ($deps -match '(?i)VCRUNTIME|MSVCP|MSVCR|ucrtbase|api-ms-win-crt') {   # includes VCRUNTIME140_1
               throw "$f imports the C/C++ runtime dynamically - /MT static runtime is required."
             }
           }
@@ -87,7 +87,7 @@ jobs:
           $name = "FrostDock-$tag-win-${{ matrix.arch }}"
           $stage = "dist/$name"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item build/bin/Release/GlassStudio.exe, build/bin/Release/GlassShellCore.dll, LICENSE, README.md -Destination $stage
+          Copy-Item build/bin/GlassStudio.exe, build/bin/GlassShellCore.dll, LICENSE, README.md -Destination $stage
           Compress-Archive -Path "$stage/*" -DestinationPath "dist/$name.zip" -Force
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Set-Content -Path "dist/$name.zip.sha256" -Encoding ascii

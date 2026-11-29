@@ -48,6 +48,7 @@
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
 #pragma comment(lib, "user32.lib")
+#pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "advapi32.lib")
 
 namespace frostdock {
@@ -938,9 +939,9 @@ void Engine::UpdateWave(double dt) {
 
     POINT pt{};
     GetCursorPos(&pt);
-    const bool near = PointerNearDock(pt);
+    const bool nearDock = PointerNearDock(pt);
 
-    if (near && !waveOn_) BeginWave();
+    if (nearDock && !waveOn_) BeginWave();
     if (!waveOn_) return;
 
     if (pressEdge) {
@@ -948,7 +949,7 @@ void Engine::UpdateWave(double dt) {
         if (i != kNoSlot) wave_.Bounce(i, 1.0f);            // click bounce
     }
 
-    wave_.SetPointer(static_cast<float>(pt.x), near);
+    wave_.SetPointer(static_cast<float>(pt.x), nearDock);
     wave_.Step(static_cast<float>(dt));
 
     if (!wave_.Active()) {
@@ -1232,35 +1233,48 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     return TRUE;
 }
 
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) {
-    if (!ppv) return E_POINTER;
+// ----------------------------------------------------------------------------------------
+// COM exports. These are declared by <combaseapi.h> with plain STDAPI linkage, so they are
+// defined the same way here (no __declspec(dllexport) - that is a C2375 "different linkage")
+// and exported by name through src/GlassShellCore.def.
+// ----------------------------------------------------------------------------------------
+STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) {
+    if (!ppv) {
+        return E_POINTER;
+    }
     *ppv = nullptr;
-    if (!IsEqualCLSID(rclsid, frostdock::kClsidShellCore)) return CLASS_E_CLASSNOTAVAILABLE;
+    if (!IsEqualCLSID(rclsid, frostdock::kClsidShellCore)) {
+        return CLASS_E_CLASSNOTAVAILABLE;
+    }
 
     auto* factory = new (std::nothrow) frostdock::ClassFactory();
-    if (!factory) return E_OUTOFMEMORY;
+    if (!factory) {
+        return E_OUTOFMEMORY;
+    }
     const HRESULT hr = factory->QueryInterface(riid, ppv);
     factory->Release();
     return hr;
 }
 
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllCanUnloadNow(void) {
+STDAPI DllCanUnloadNow(void) {
     const bool idle = frostdock::g_liveObjects.load() == 0 && frostdock::g_serverLocks.load() == 0 &&
                       !frostdock::g_workerRunning.load();
     return idle ? S_OK : S_FALSE;
 }
 
 // regsvr32 GlassShellCore.dll
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllRegisterServer(void) {
+STDAPI DllRegisterServer(void) {
     wchar_t path[MAX_PATH] = {};
     const DWORD n = GetModuleFileNameW(frostdock::g_module, path, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return E_FAIL;
+    if (n == 0 || n >= MAX_PATH) {
+        return E_FAIL;
+    }
     const frostdock::RegisterResult r = frostdock::RegisterShellKeys(path);
     return r.classOk ? S_OK : frostdock::kSelfRegEClass;
 }
 
 // regsvr32 /u GlassShellCore.dll  -> remove the keys and tell a running instance to revert.
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllUnregisterServer(void) {
+STDAPI DllUnregisterServer(void) {
     frostdock::UnregisterShellKeys();
     frostdock::SignalIpcEvent(frostdock::kUnloadEventName);
     return S_OK;

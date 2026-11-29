@@ -1,0 +1,11 @@
+; GlassShellCore.def - FrostDock
+; Copyright (c) 2026 Mustafa Al-Aqrawi (spoonix-dev) - MIT License
+;
+; COM server exports. The functions are defined with plain STDAPI linkage in
+; GlassShellCore.cpp (matching <combaseapi.h>), so they are exported by name from here
+; instead of with __declspec(dllexport). PRIVATE = no import-library entry.
+EXPORTS
+    DllGetClassObject    PRIVATE
+    DllCanUnloadNow      PRIVATE
+    DllRegisterServer    PRIVATE
+    DllUnregisterServer  PRIVATE
