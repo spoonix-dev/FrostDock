@@ -1,0 +1,62 @@
+// version.rc - FrostDock
+// Copyright (c) 2026 Mustafa Al-Aqrawi (spoonix-dev) - MIT License
+//
+// One resource script, compiled into both binaries. CMake defines FROSTDOCK_SHELL_DLL=1
+// for GlassShellCore.dll; GlassStudio.exe compiles it without that macro.
+
+#include <winver.h>
+
+#define FD_VER_MAJOR 1
+#define FD_VER_MINOR 0
+#define FD_VER_PATCH 0
+#define FD_VER_BUILD 0
+
+#define FD_VER_NUMERIC FD_VER_MAJOR,FD_VER_MINOR,FD_VER_PATCH,FD_VER_BUILD
+#define FD_VER_TEXT    "1.0.0.0"
+
+#ifdef FROSTDOCK_SHELL_DLL
+  #define FD_FILE_DESC      "FrostDock Glass Shell Core - in-process macOS-style glass dock for the Windows 11 taskbar"
+  #define FD_INTERNAL_NAME  "GlassShellCore"
+  #define FD_ORIGINAL_NAME  "GlassShellCore.dll"
+  #define FD_FILE_TYPE      VFT_DLL
+#else
+  #define FD_FILE_DESC      "FrostDock Glass Studio - iOS-style configurator for the FrostDock glass taskbar"
+  #define FD_INTERNAL_NAME  "GlassStudio"
+  #define FD_ORIGINAL_NAME  "GlassStudio.exe"
+  #define FD_FILE_TYPE      VFT_APP
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    FD_VER_NUMERIC
+ PRODUCTVERSION FD_VER_NUMERIC
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+#ifdef _DEBUG
+ FILEFLAGS      VS_FF_DEBUG
+#else
+ FILEFLAGS      0x0L
+#endif
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       FD_FILE_TYPE
+ FILESUBTYPE    VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Mustafa Al-Aqrawi (spoonix-dev)"
+            VALUE "FileDescription",  FD_FILE_DESC
+            VALUE "FileVersion",      FD_VER_TEXT
+            VALUE "InternalName",     FD_INTERNAL_NAME
+            VALUE "LegalCopyright",   "Copyright (c) 2026 Mustafa Al-Aqrawi (spoonix-dev)"
+            VALUE "OriginalFilename", FD_ORIGINAL_NAME
+            VALUE "ProductName",      "FrostDock"
+            VALUE "ProductVersion",   FD_VER_TEXT
+            VALUE "ProductURL",       "https://github.com/spoonix-dev"
+            VALUE "Comments",         "https://github.com/spoonix-dev/FrostDock - MIT License"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END

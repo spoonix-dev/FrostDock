@@ -1,0 +1,128 @@
+# build.yml - FrostDock
+# Copyright (c) 2026 Mustafa Al-Aqrawi (spoonix-dev) - MIT License
+# https://github.com/spoonix-dev/FrostDock
+#
+#   push to main / pull request  -> build + test + upload the ZIPs as workflow artifacts
+#   push a tag like v1.0.0       -> the same, then publish a GitHub Release with the ZIPs
+#                                   https://github.com/spoonix-dev/FrostDock/releases
+#
+# Release = git tag v1.0.0 && git push origin v1.0.0
+
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows ${{ matrix.arch }}
+    runs-on: windows-latest
+    # Explorer on Windows 11 ARM is a native ARM64 process, so it needs an ARM64 GlassShellCore.dll.
+    # That leg is cross-compiled; if the runner image lacks the ARM64 toolset it must not block x64.
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            cmake_arch: x64
+            vcvars_arch: amd64
+            experimental: false
+          - arch: arm64
+            cmake_arch: ARM64
+            vcvars_arch: amd64_arm64
+            experimental: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.vcvars_arch }}
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $tests = if ('${{ matrix.arch }}' -eq 'x64') { 'ON' } else { 'OFF' }
+          cmake -S . -B build -G "Visual Studio 17 2022" -A ${{ matrix.cmake_arch }} -DFROSTDOCK_BUILD_TESTS=$tests
+
+      - name: Build (Release, static /MT runtime)
+        run: cmake --build build --config Release --parallel
+
+      - name: Test spring physics
+        if: matrix.arch == 'x64'
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Verify binaries have no external runtime DLLs
+        shell: pwsh
+        run: |
+          foreach ($f in 'GlassShellCore.dll', 'GlassStudio.exe') {
+            $path = "build/bin/Release/$f"
+            if (-not (Test-Path $path)) { throw "Missing build output: $path" }
+            $deps = & dumpbin /dependents $path | Out-String
+            Write-Host "---- $f ----"
+            Write-Host $deps
+            if ($deps -match '(?i)VCRUNTIME|MSVCP|MSVCR|ucrtbase|api-ms-win-crt') {
+              throw "$f imports the C/C++ runtime dynamically - /MT static runtime is required."
+            }
+          }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $tag  = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'dev-' + $env:GITHUB_SHA.Substring(0, 7) }
+          $name = "FrostDock-$tag-win-${{ matrix.arch }}"
+          $stage = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item build/bin/Release/GlassStudio.exe, build/bin/Release/GlassShellCore.dll, LICENSE, README.md -Destination $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/$name.zip" -Force
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content -Path "dist/$name.zip.sha256" -Encoding ascii
+          Remove-Item -Recurse -Force $stage
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FrostDock-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: FrostDock-*
+          path: dist
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -l dist
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: FrostDock ${{ github.ref_name }}
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
